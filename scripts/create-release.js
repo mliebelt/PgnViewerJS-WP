@@ -1,9 +1,9 @@
 const fs = require("fs");
-const archiver = require("archiver");
+const { ZipArchive } = require("archiver");
 const path = require("path");
 
 const output = fs.createWriteStream("pgnviewerjs-wp.zip");
-const archive = archiver("zip", {
+const archive = new ZipArchive({
   zlib: { level: 9 }, // Sets the compression level.
 });
 
