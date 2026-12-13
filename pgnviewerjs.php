@@ -5,13 +5,21 @@ declare(strict_types=1);
 Plugin Name: PgnViewerJS
 Plugin URI: https://github.com/mliebelt/PGNViewerJS-WP
 Description: Integrates the PgnViewerJS into WordPress
-Version: 2.0.5
+Version: 2.0.6
+Requires at least: 4.6
+Requires PHP: 7.4
 Author: Markus Liebelt
 Author URI: https://github.com/mliebelt
 License: GPL-3.0-or-later
 Text Domain: pgn-viewer
 Domain Path: /languages
 */
+
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
+
+define('PGNVJS_VERSION', '2.0.6');
 
 // Load plugin text domain for translations
 function pgn_viewer_load_textdomain(): void {
@@ -23,9 +31,9 @@ add_action('plugins_loaded', 'pgn_viewer_load_textdomain');
 function pgn_viewer_enqueue_assets(): void {
     // Only enqueue these scripts and styles on the front-end
     if (!is_admin()) {
-        wp_enqueue_script('pgnviewerjs', plugins_url('js/dist.js', __FILE__), [], '2.0.2', true);
-        wp_enqueue_script('pgnviewerjs-init', plugins_url('js/init.js', __FILE__), ['pgnviewerjs'], '2.0.2', true);
-        wp_enqueue_style('wp-pgnviewerjs-styles', plugins_url('css/wp-pgnv.css', __FILE__), [], '2.0.2');
+        wp_enqueue_script('pgnviewerjs', plugins_url('js/dist.js', __FILE__), [], PGNVJS_VERSION, true);
+        wp_enqueue_script('pgnviewerjs-init', plugins_url('js/init.js', __FILE__), ['pgnviewerjs'], PGNVJS_VERSION, true);
+        wp_enqueue_style('wp-pgnviewerjs-styles', plugins_url('css/wp-pgnv.css', __FILE__), [], PGNVJS_VERSION);
     }
 
     // Enqueue scripts and styles conditionally
@@ -37,42 +45,34 @@ function pgn_viewer_enqueue_assets(): void {
         has_shortcode($post->post_content, 'pgnp') ||
         has_block('pgn-viewer/block-editor', $post->post_content)
     )) {
-        wp_enqueue_style('pgnv-styles', plugins_url('css/pgnv_styles.css', __FILE__));
+        wp_enqueue_style('pgnv-styles', plugins_url('css/pgnv_styles.css', __FILE__), [], PGNVJS_VERSION);
     }
 
     // Register the script for later use if needed
-    wp_register_script('pgnviewerjs', plugins_url('js/dist.js', __FILE__), [], '2.0.2', true);
+    wp_register_script('pgnviewerjs', plugins_url('js/dist.js', __FILE__), [], PGNVJS_VERSION, true);
 }
 
 // Only add this action for the front-end
 add_action('wp_enqueue_scripts', 'pgn_viewer_enqueue_assets');
-// add_action('enqueue_block_editor_assets', 'pgn_viewer_enqueue_assets');
 
-// helper for formatting the  attributes in JSON
-function format_attribute_value($key, $value) {
-    $boolean_attributes = ['headers', 'showCoords', 'coordsInner', 'resizable'];
-    $integer_attributes = ['timertime', 'coordsFontSize'];
-    $float_attributes = ['coordsFactor'];
-
-    if (in_array($key, $boolean_attributes)) {
-            return $value ? 'true' : 'false';
-        } elseif (in_array($key, $integer_attributes)) {
-            return is_numeric($value) ? (int)$value : 'null';
-        } elseif (in_array($key, $float_attributes)) {
-            return is_numeric($value) ? (float)$value : 'null';
-        } elseif ($key == 'pgn') {
-            error_log('Current pgn: ' . $value);
-            return $value;
-        } else {
-            return json_encode($value);
-        }
+// Encode a value for use inside an inline <script>. The JSON_HEX_* flags encode < > & ' "
+// so that user content (e.g. a PGN containing </script>) cannot end the script element.
+function pgn_viewer_js_encode($value): string {
+    return (string) wp_json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 }
 
-function pgn_viewer_render(array $attributes, string $content = '', string $mode = 'pgnView'): string {
-    ob_start();
+function pgn_viewer_render($attributes, $content = '', string $mode = 'pgnView'): string {
+    $attributes = is_array($attributes) ? $attributes : [];
+    $content = (string) $content;
+
+    // Only the viewer modes of PgnViewerJS are allowed as function name.
+    $allowed_modes = ['pgnView', 'pgnBoard', 'pgnEdit', 'pgnPrint'];
+    if (!in_array($mode, $allowed_modes, true)) {
+        $mode = 'pgnView';
+    }
+
     // Extract block attributes
     $position = $attributes['position'] ?? $attributes['fen'] ?? ''; // Allow 'fen' as alias for 'position'
-    $pgn = $content ?: ''; // Use empty string if content is null or empty
     $layout = $attributes['layout'] ?? 'left';
     $orientation = $attributes['orientation'] ?? 'white';
     $piecestyle = $attributes['piecestyle'] ?? 'merida';
@@ -89,20 +89,17 @@ function pgn_viewer_render(array $attributes, string $content = '', string $mode
     $coordsInner = isset($attributes['coordsInner']) ? filter_var($attributes['coordsInner'], FILTER_VALIDATE_BOOLEAN) : true;
     $coordsFactor = $attributes['coordsFactor'] ?? 1;
     $coordsFontSize = $attributes['coordsFontSize'] ?? null;
-    $figurine = $attributes['figurine'] ?? null;
+    $figurine = $attributes['figurine'] ?? '';
     $locale = $attributes['locale'] ?? 'en';
     $resizable = $attributes['resizable'] ?? true;
     $colorMarker = $attributes['colorMarker'] ?? null;
-    $figurine = $attributes['figurine'] ?? '';
 
-
-    // Generate unique ID for the block
-    $id = $attributes['id'] ?? generate_random_string();
+    // Unique ID for the viewer element
+    $id = (string) ($attributes['id'] ?? pgn_viewer_generate_id());
 
     // Build config options passed to the viewer
     $config = array_filter([
         'position' => $position,
-        'pgn' => $pgn,
         'orientation' => $orientation,
         'pieceStyle' => $piecestyle,
         'theme' => $theme,
@@ -123,69 +120,34 @@ function pgn_viewer_render(array $attributes, string $content = '', string $mode
         'locale' => $locale,
         'resizable' => $resizable,
         'colorMarker' => $colorMarker,
-        'figurine' => $figurine,
-        'timeAnnotation' => null,
-    ], function($value) { return $value !== null && $value !== ''; });
+    ], function ($value) { return $value !== null && $value !== ''; });
+    // The PGN is always passed, also when empty (as before).
+    $config['pgn'] = $content;
 
-    // Modify the JavaScript initialization based on the mode
-    $jsFunction = $mode;
-
-    // Generate the config string with proper type handling
-    $configString = '';
-    foreach ($config as $key => $value) {
-        $formattedValue = format_attribute_value($key, $value);
-        $configString .= sprintf('"%s": %s,', esc_attr($key), json_encode($formattedValue));
-    }
-    $configString = rtrim($configString, ','); // Remove trailing comma
-
-
-    // Render the PGN Viewer block
-    // Escape the PGN content for JavaScript
-        $escaped_pgn = str_replace(array("\\", '"', "\n", "\r", "\t"), array("\\\\", '\"', "\\n", "\\r", "\\t"), $content);
-
-        // Render the PGN Viewer block
-        $output = sprintf(
-            '<div id="%s" class="pgn-viewer-block-wrapper"></div>
+    // Render the PGN Viewer block. All dynamic values in the script are JSON-encoded with
+    // pgn_viewer_js_encode(), the id in the HTML attribute with esc_attr().
+    return sprintf(
+        '<div id="%s" class="pgn-viewer-block-wrapper"></div>
             <script type="application/javascript">
             document.addEventListener("DOMContentLoaded", function() {
                 if (typeof initPGNV === "function") {
-                    initPGNV("%s", "%s", {
-                        ...%s,
-                        pgn: "%s"
-                    });
+                    initPGNV(%s, %s, %s);
                 } else {
                     console.error("initPGNV function not found");
                 }
             });
             </script>',
-            esc_attr($id),
-            $mode,
-            esc_attr($id),
-            json_encode($config),
-            $escaped_pgn // Use the escaped PGN string
-        );
-        return $output;
-    }
+        esc_attr($id),
+        pgn_viewer_js_encode($mode),
+        pgn_viewer_js_encode($id),
+        pgn_viewer_js_encode($config)
+    );
+}
 
-// // Shortcode callbacks
-// function pgn_viewer_shortcode(array $attributes, string $content = ''): string {
-//     // Remove wpautop filter
-//     remove_filter('the_content', 'wpautop');
-//     // Remove wptexturize filter
-//     remove_filter('the_content', 'wptexturize');
-
-//     $cleaned_content = cleanup_pgnv($content);
-
-//     // Re-add filters
-//     add_filter('the_content', 'wpautop');
-//     add_filter('the_content', 'wptexturize');
-
-//     return pgn_viewer_render($attributes, $cleaned_content, 'pgnView');
-// }
-
-function custom_pgnv_shortcode($atts, $content = null) {
-    // Decode HTML entities
-    $content = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+// Shortcode callbacks. WordPress passes '' as attributes when a shortcode has none,
+// and null as content for self-closing shortcodes, so the parameters are not typed.
+function pgn_viewer_shortcode($atts, $content = null): string {
+    $content = html_entity_decode((string) $content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     // Convert smart quotes to straight quotes and handle ellipsis
     $content = preg_replace(
@@ -202,26 +164,25 @@ function custom_pgnv_shortcode($atts, $content = null) {
     // Now render the PGN viewer
     return pgn_viewer_render($atts, $content, 'pgnView');
 }
-add_shortcode('pgnv', 'custom_pgnv_shortcode');
+add_shortcode('pgnv', 'pgn_viewer_shortcode');
 
-function pgn_board_shortcode(array $attributes, string $content = ''): string {
-    return pgn_viewer_render($attributes, $content, 'pgnBoard');
+function pgn_board_shortcode($attributes, $content = null): string {
+    return pgn_viewer_render($attributes, (string) $content, 'pgnBoard');
 }
 
-function pgn_edit_shortcode(array $attributes, string $content = ''): string {
-    return pgn_viewer_render($attributes, cleanup_pgnv($content), 'pgnEdit');
+function pgn_edit_shortcode($attributes, $content = null): string {
+    return pgn_viewer_render($attributes, pgn_viewer_cleanup_pgn((string) $content), 'pgnEdit');
 }
 
-function pgn_print_shortcode(array $attributes, string $content = ''): string {
-    return pgn_viewer_render($attributes, cleanup_pgnv($content), 'pgnPrint');
+function pgn_print_shortcode($attributes, $content = null): string {
+    return pgn_viewer_render($attributes, pgn_viewer_cleanup_pgn((string) $content), 'pgnPrint');
 }
-// add_shortcode('pgnv', 'pgn_viewer_shortcode');
 add_shortcode('pgnb', 'pgn_board_shortcode');
 add_shortcode('pgne', 'pgn_edit_shortcode');
 add_shortcode('pgnp', 'pgn_print_shortcode');
 
 // Utility: PGN Cleaning
-function cleanup_pgnv(string $string): string {
+function pgn_viewer_cleanup_pgn(string $string): string {
     // First, decode HTML entities
     $string = html_entity_decode($string, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
@@ -237,34 +198,34 @@ function cleanup_pgnv(string $string): string {
     return trim(preg_replace('/\s+/', ' ', $string));
 }
 
-// Generate random string
-function generate_random_string(int $length = 10): string {
+// Generate a unique element id
+function pgn_viewer_generate_id(): string {
     return 'id' . wp_generate_uuid4();
 }
 
-// Enqueue scripts and styles for the block editor and frontend
-function pgnv_block_assets() {
-    // Frontend and editor styles
-    wp_enqueue_style( 'pgnviewerjs-styles', plugins_url('css/pgnv_styles.css', __FILE__), [], '2.0.2' );
-    wp_enqueue_style( 'wp-pgnviewerjs-styles', plugins_url('css/wp-pgnv.css', __FILE__), [], '2.0.2' );
+// Register (not enqueue) the block editor assets. They are attached to the block in
+// pgn_viewer_register_block(), so WordPress loads them only in the block editor, also inside the
+// iframe editor, and not on the public site.
+function pgnv_block_assets(): void {
+    // Styles of the block form in the editor
+    wp_register_style('pgnviewerjs-editor-style', plugins_url('css/pgnv_styles.css', __FILE__), [], PGNVJS_VERSION);
 
-    // Block editor script
-    wp_enqueue_script(
-        'pgnviewerjs-editor',
-        plugins_url('js/index.js', __FILE__),
-        ['wp-blocks', 'wp-i18n', 'wp-element', 'wp-editor', 'wp-components'],
-        '2.0.2',
-        true
-    );
+    $deps = ['wp-blocks', 'wp-i18n', 'wp-element', 'wp-block-editor', 'wp-components'];
+    // js/index.js is built with the automatic JSX runtime (see build/index.asset.php), available since WP 6.6.
+    if (wp_script_is('react-jsx-runtime', 'registered')) {
+        $deps[] = 'react-jsx-runtime';
+    }
+    wp_register_script('pgnviewerjs-editor', plugins_url('js/index.js', __FILE__), $deps, PGNVJS_VERSION, true);
 }
-add_action('enqueue_block_assets', 'pgnv_block_assets');
-add_action('enqueue_block_editor_assets', 'pgnv_block_assets');
 
 // Registration of element block
 function pgn_viewer_register_block() {
     if (function_exists('register_block_type')) {
+        pgnv_block_assets();
         register_block_type('pgn-viewer/block-editor', array(
+            'api_version' => 3,
             'editor_script' => 'pgnviewerjs-editor',
+            'editor_style' => 'pgnviewerjs-editor-style',
             'render_callback' => 'pgn_viewer_render_block'
         ));
     }
@@ -273,10 +234,10 @@ add_action('init', 'pgn_viewer_register_block');
 
 function pgn_viewer_render_block($attributes, $content) {
     $mode = $attributes['mode'] ?? 'view';
-    $jsFunction = 'pgn' . ucfirst($mode); // This will create pgnView, pgnEdit, pgnPrint, or pgnBoard
+    $jsFunction = 'pgn' . ucfirst((string) $mode); // pgnView, pgnEdit, pgnPrint or pgnBoard
 
     // Use content if pgn is not set in attributes
     $pgn = $attributes['pgn'] ?? $content;
 
-    return pgn_viewer_render($attributes, $pgn, $jsFunction);
+    return pgn_viewer_render($attributes, (string) $pgn, $jsFunction);
 }
