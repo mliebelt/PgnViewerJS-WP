@@ -5,7 +5,7 @@ Tags: chess, pgn
 Requires at least: 4.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.6
+Stable tag: 2.1.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -121,6 +121,13 @@ Have a look at the GitHub repository https://github.com/mliebelt/PgnViewerJS-WP 
 5. Example of using the block level element to allow all modes.
 
 == Changelog ==
+
+= 2.1.0 =
+
+* Upgrade to pgn-viewer 1.8.0: many fixes in the viewer, e.g. print mode line breaks, Play button with empty timerTime, inner coordinates after flipping the board; Chessground 10, chess.js 1.x; null moves.
+* The bundled viewer is now copied by the build (`npm run bundle`), only the files the plugin needs.
+* Tested with WordPress 6.9.12, 7.0.9, 7.1.5 and 7.2.
+* Known issue: in edit mode (`[pgne]`) with the default layout `left`, the comment field can be covered by content after the viewer. Workaround: `[pgne layout="top"]` (see mliebelt/pgn-viewer#817).
 
 = 2.0.6 =
 
