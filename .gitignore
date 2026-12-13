@@ -52,3 +52,4 @@ pgnviewerjs-wp.properties
 pgnviewerjs-wp.xml
 /build/index.asset.php
 /build/index.js
+.wp-env.override.json

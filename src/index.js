@@ -12,6 +12,7 @@ const { useBlockProps } = wp.blockEditor;
 
 // Register the block
 registerBlockType("pgn-viewer/block-editor", {
+  apiVersion: 3,
   title: __("PGN Viewer Block Editor", "pgn-viewer"),
   icon: "chess",
   category: "widgets",
@@ -42,7 +43,6 @@ registerBlockType("pgn-viewer/block-editor", {
     });
 
     const onChangeShowCoords = (value) => {
-      console.log("Changing showCoords to:", value);
       setAttributes({ showCoords: value });
     };
 
@@ -271,7 +271,6 @@ registerBlockType("pgn-viewer/block-editor", {
         </div>
       </div>
     );
-    console.log("exit edit block");
   },
   save: () => null, // Block is server-side rendered
 });

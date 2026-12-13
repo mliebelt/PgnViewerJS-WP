@@ -1,14 +1,15 @@
-=== Plugin Name ===
+=== PgnViewerJS ===
 Contributors: mliebelt
 Donate link:
 Tags: chess, pgn
 Requires at least: 4.6
-Tested up to: 6.8
-Stable tag: 2.0.5
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 2.0.6
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Integration of @mliebelt/pgn-viewer into WordPress (formarly named PGNViewerJS).
+Integration of @mliebelt/pgn-viewer into WordPress (formerly named PGNViewerJS).
 
 == Description ==
 
@@ -120,6 +121,16 @@ Have a look at the GitHub repository https://github.com/mliebelt/PgnViewerJS-WP 
 5. Example of using the block level element to allow all modes.
 
 == Changelog ==
+
+= 2.0.6 =
+
+* Security: escape the PGN and viewer settings in the page output.
+* Fix: fatal error for shortcodes without attributes or without content (e.g. `[pgnb position="..."]`).
+* Use the plugin version for all scripts and styles, so browsers load the new files after an update.
+* Removed debug output (PGN in the PHP error log, browser console messages).
+* Smaller plugin download: source maps and precompressed copies of the viewer are no longer included (about 1 MB instead of 4.6 MB).
+* Block editor: block uses API version 3 (removes the deprecation warning since WordPress 6.9, works in the iframe editor). The editor script and styles are only loaded in the editor, no longer on every page of the site.
+* Tested with WordPress 6.9.12, 7.0.9, 7.1.5 and 7.2.
 
 = 2.0.5 =
 
