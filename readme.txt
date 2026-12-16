@@ -5,7 +5,7 @@ Tags: chess, pgn
 Requires at least: 4.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -121,6 +121,13 @@ Have a look at the GitHub repository https://github.com/mliebelt/PgnViewerJS-WP 
 5. Example of using the block level element to allow all modes.
 
 == Changelog ==
+
+= 2.1.1 =
+
+* Upgrade to pgn-viewer 1.8.2.
+* Fix: in edit mode (`[pgne]`) with layout `left` or `right`, the comment field is no longer covered by content after the viewer. The workaround `layout="top"` is not needed any more.
+* Fix: in edit mode, the comment field always belongs to the current move. Before, it could keep the text of the previous move after playing a move on the board, save a comment to the wrong move, or show `undefined`.
+* Fix: clicking the buttons or moves fast no longer selects text.
 
 = 2.1.0 =
 
