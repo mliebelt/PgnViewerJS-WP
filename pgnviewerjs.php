@@ -5,7 +5,7 @@ declare(strict_types=1);
 Plugin Name: PgnViewerJS
 Plugin URI: https://github.com/mliebelt/PGNViewerJS-WP
 Description: Integrates the PgnViewerJS into WordPress
-Version: 2.1.0
+Version: 2.1.1
 Requires at least: 4.6
 Requires PHP: 7.4
 Author: Markus Liebelt
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
 }
 
-define('PGNVJS_VERSION', '2.1.0');
+define('PGNVJS_VERSION', '2.1.1');
 
 // Load plugin text domain for translations
 function pgn_viewer_load_textdomain(): void {
