@@ -124,8 +124,9 @@ Have a look at the GitHub repository https://github.com/mliebelt/PgnViewerJS-WP 
 
 = 2.1.1 =
 
-* Upgrade to pgn-viewer 1.8.1.
+* Upgrade to pgn-viewer 1.8.2.
 * Fix: in edit mode (`[pgne]`) with layout `left` or `right`, the comment field is no longer covered by content after the viewer. The workaround `layout="top"` is not needed any more.
+* Fix: in edit mode, the comment field always belongs to the current move. Before, it could keep the text of the previous move after playing a move on the board, save a comment to the wrong move, or show `undefined`.
 * Fix: clicking the buttons or moves fast no longer selects text.
 
 = 2.1.0 =
