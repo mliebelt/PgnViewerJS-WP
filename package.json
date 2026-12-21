@@ -8,7 +8,7 @@
   },
   "devDependencies": {
     "@mliebelt/pgn-viewer": "^1.8.3",
-    "@wordpress/env": "^12.3.0",
+    "@wordpress/env": "^12.4.1",
     "@wordpress/scripts": "^37.3.0",
     "archiver": "^8.0.0",
     "mkdirp": "^3.0.1",
